@@ -4,7 +4,7 @@ Predicts a Stack Overflow post's main tag from its title, e.g.
 "UITableView cell not reloading after data change" → `iphone`.
 
 - **Model:** TF-IDF (word + character n-grams) + Logistic Regression, trained on the 36 tags that have ≥ 20 posts.
-- **Serving:** a FastAPI service, plus a Streamlit UI that calls it. Both run in Docker on Render.
+- **Serving:** a FastAPI service, plus a Streamlit UI that calls it. Both run on Render from one Docker image.
 - **Retraining:** adding a CSV to `data/raw/` retrains and evaluates the model in GitHub Actions. If the new model passes, the workflow opens a PR with it.
 
 The notebooks in `poc/` are the original exploration: EDA, the comparison of classic models, and a fine-tuned BERT. BERT was slightly more accurate (56.9% vs 55.3%) but worse on rare tags. It also needs a paid Render plan and a GPU to retrain, so production uses the classic model.
@@ -15,11 +15,12 @@ The notebooks in `poc/` are the original exploration: EDA, the comparison of cla
 data/raw/            training data: every *.csv here is used
 src/tagger/          data validation, model, retraining pipeline
 models/              production model: model.joblib, metrics.json, report.md
-api/                 FastAPI app + Dockerfile
-ui/                  Streamlit app + Dockerfile
+api/                 FastAPI app
+ui/                  Streamlit app
+Dockerfile, start.sh one image for both apps (SERVICE=api | ui)
 tests/               pytest suite
 poc/                 exploration notebooks
-.github/workflows/   ci.yml (tests + Docker builds), retrain.yml
+.github/workflows/   ci.yml (tests + Docker build), retrain.yml
 render.yaml          Render blueprint (two free web services)
 ```
 
@@ -35,13 +36,12 @@ PYTHONPATH=src:. uvicorn api.main:app --reload
 API_URL=http://localhost:8000 streamlit run ui/app.py
 ```
 
-With Docker (build from the repo root):
+With Docker: one image, and `SERVICE` picks which app starts (`api` is the default).
 
 ```bash
-docker build -f api/Dockerfile -t tagger-api .
-docker build -f ui/Dockerfile -t tagger-ui .
-docker run -p 8000:8000 tagger-api
-docker run -p 8501:8501 -e API_URL=http://host.docker.internal:8000 tagger-ui
+docker build -t tagger .
+docker run -p 8000:8000 tagger
+docker run -p 8501:8501 -e SERVICE=ui -e API_URL=http://host.docker.internal:8000 tagger
 ```
 
 ## API
@@ -79,7 +79,7 @@ One-time setup:
 2. In Render, choose **New → Blueprint** and select this repo. It creates `tagger-api` and `tagger-ui` from `render.yaml`.
 3. When asked for `API_URL`, enter the `tagger-api` public URL, e.g. `https://tagger-api-xxxx.onrender.com`. You can also set it after the first deploy, under **tagger-ui → Environment**.
 
-After that, every merge to `main` redeploys the affected service. Build filters in `render.yaml` stop a UI-only change from rebuilding the API, and the other way round.
+After that, every merge to `main` that touches the image's files redeploys both services. The build filters in `render.yaml` skip rebuilds for changes that only touch `data/`, `poc/`, tests or docs.
 
 Free Render services sleep after 15 minutes without traffic, so the first request after that takes about a minute.
 
