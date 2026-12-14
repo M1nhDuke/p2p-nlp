@@ -1,0 +1,43 @@
+# Retrains when a dataset in data/raw is added or changed on main, or on demand.
+# Promoted model -> opens a PR updating models/. Rejected model -> the run fails; see its summary.
+name: Retrain
+on:
+  push:
+    branches: [main]
+    paths: ["data/raw/*.csv"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - run: pip install -r requirements/dev.txt
+      # PRs opened with GITHUB_TOKEN don't trigger CI, so the tests run here instead.
+      - run: pytest -q
+      - name: Retrain and evaluate
+        run: python -m tagger.retrain --data-dir data/raw --model-dir models
+        env:
+          PYTHONPATH: src
+      - name: Read report
+        id: report
+        run: |
+          echo "version=$(python -c 'import json;print(json.load(open("models/metrics.json"))["version"])')" >> "$GITHUB_OUTPUT"
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: retrain/${{ steps.report.outputs.version }}
+          add-paths: models/
+          commit-message: "Retrain model ${{ steps.report.outputs.version }}"
+          title: "Retrained model ${{ steps.report.outputs.version }}"
+          body-path: models/report.md
+          delete-branch: true
