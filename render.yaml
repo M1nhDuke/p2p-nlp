@@ -1,21 +1,27 @@
+# Both services build the same root Dockerfile; SERVICE picks which app starts.
 services:
   - type: web
     name: tagger-api
     runtime: docker
     plan: free
-    dockerfilePath: ./api/Dockerfile
+    dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
     buildFilter:
-      paths: ["api/**", "src/**", "models/**", "requirements/api.txt"]
+      paths: ["Dockerfile", "start.sh", "api/**", "ui/**", "src/**", "models/**", "requirements/api.txt", "requirements/ui.txt"]
+    envVars:
+      - key: SERVICE
+        value: api
   - type: web
     name: tagger-ui
     runtime: docker
     plan: free
-    dockerfilePath: ./ui/Dockerfile
+    dockerfilePath: ./Dockerfile
     dockerContext: .
     buildFilter:
-      paths: ["ui/**", "requirements/ui.txt"]
+      paths: ["Dockerfile", "start.sh", "api/**", "ui/**", "src/**", "models/**", "requirements/api.txt", "requirements/ui.txt"]
     envVars:
+      - key: SERVICE
+        value: ui
       - key: API_URL
         sync: false  # set to the tagger-api public URL, e.g. https://tagger-api-xxxx.onrender.com

@@ -15,7 +15,5 @@ jobs:
           cache-dependency-path: requirements/*.txt
       - run: pip install -r requirements/dev.txt
       - run: pytest -q
-      - name: Docker images build
-        run: |
-          docker build -f api/Dockerfile -t tagger-api .
-          docker build -f ui/Dockerfile -t tagger-ui .
+      - name: Docker image builds
+        run: docker build -t tagger .
