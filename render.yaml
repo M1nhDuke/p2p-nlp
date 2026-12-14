@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: tagger-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    buildFilter:
+      paths: ["api/**", "src/**", "models/**", "requirements/api.txt"]
+  - type: web
+    name: tagger-ui
+    runtime: docker
+    plan: free
+    dockerfilePath: ./ui/Dockerfile
+    dockerContext: .
+    buildFilter:
+      paths: ["ui/**", "requirements/ui.txt"]
+    envVars:
+      - key: API_URL
+        sync: false  # set to the tagger-api public URL, e.g. https://tagger-api-xxxx.onrender.com
