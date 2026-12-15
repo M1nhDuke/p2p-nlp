@@ -1,7 +1,8 @@
-"""End-to-end retrain: validate data -> split -> train -> compare with production -> promote or reject.
+"""End-to-end retrain: validate data -> split -> train every model -> compare each with its
+production version -> promote or reject it.
 
 Usage: python -m tagger.retrain [--data-dir data/raw] [--model-dir models]
-Exit code 0 = new model promoted (files in model-dir updated), 1 = rejected or invalid data.
+Exit code 0 = at least one model promoted (its files in model-dir updated), 1 = none promoted or invalid data.
 """
 import argparse
 import json
@@ -15,7 +16,7 @@ from pathlib import Path
 
 import joblib
 from tagger.data import DataValidationError, build_dataset, load_raw
-from tagger.model import build_pipeline, evaluate
+from tagger.model import MODELS, build_pipeline, evaluate
 
 MIN_POSTS = 20        # a tag needs this many posts to become a class
 TEST_BUCKETS = 5     # 1 in 5 posts is test data
@@ -26,9 +27,9 @@ log = logging.getLogger("tagger.retrain")
 
 @dataclass
 class Result:
-    promoted: bool
+    promoted: list[str]  # names of the promoted models
     report: str
-    metrics: dict
+    metrics: dict  # per model name
 
 
 def should_promote(new_f1: float, current_f1: float | None, tolerance: float = TOLERANCE) -> bool:
@@ -50,57 +51,61 @@ def run(data_dir: Path, model_dir: Path, min_posts: int = MIN_POSTS) -> Result:
     log.info("data files=%d posts=%d classes=%d train=%d test=%d",
              len(files), len(data), data["tag"].nunique(), len(X_train), len(X_test))
 
-    model = build_pipeline().fit(list(X_train), list(y_train))
-    new = evaluate(model, X_test, list(y_test))
-
-    current_path = model_dir / "model.joblib"
-    current = evaluate(joblib.load(current_path), X_test, list(y_test)) if current_path.exists() else None
-    current_f1 = current["macro_f1"] if current else None
-    promoted = should_promote(new["macro_f1"], current_f1)
-
     now = datetime.now(timezone.utc)
-    metrics = {
+    common = {
         "version": now.strftime("%Y%m%d-%H%M%S"),
         "trained_at": now.isoformat(timespec="seconds"),
         "data_files": files,
         "n_posts": len(data), "n_train": len(X_train), "n_test": len(X_test),
         "min_posts": min_posts,
         "labels": sorted(data["tag"].unique()),
-        "accuracy": new["accuracy"], "macro_f1": new["macro_f1"],
-        "previous_model_macro_f1": current_f1,
-        "per_class": new["per_class"],
     }
-    report = make_report(metrics, new, current, promoted)
+    metrics, production, promoted = {}, {}, []
+    for name in MODELS:
+        model = build_pipeline(name).fit(list(X_train), list(y_train))
+        new = evaluate(model, X_test, list(y_test))
+        path = model_dir / name / "model.joblib"
+        current = evaluate(joblib.load(path), X_test, list(y_test)) if path.exists() else None
+        current_f1 = current["macro_f1"] if current else None
+        production[name] = current
+        metrics[name] = {**common, **new, "previous_model_macro_f1": current_f1}
+        if should_promote(new["macro_f1"], current_f1):
+            promoted.append(name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            joblib.dump(model, path, compress=3)
+            (path.parent / "metrics.json").write_text(json.dumps(metrics[name], indent=2))
+        log.info("model=%s macro_f1=%s production=%s promoted=%s", name, new["macro_f1"], current_f1, name in promoted)
+
+    report = make_report(common, metrics, production, promoted)
     if promoted:
-        model_dir.mkdir(parents=True, exist_ok=True)
-        joblib.dump(model, current_path)
-        (model_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
         (model_dir / "report.md").write_text(report)
     return Result(promoted, report, metrics)
 
 
-def make_report(metrics: dict, new: dict, current: dict | None, promoted: bool) -> str:
-    cur = lambda k: f"{current[k]:.4f}" if current else "n/a (first model)"
+def make_report(common: dict, metrics: dict, production: dict, promoted: list[str]) -> str:
     lines = [
-        f"# Retrain report {metrics['version']}",
+        f"# Retrain report {common['version']}",
         "",
-        f"**Decision: {'PROMOTED' if promoted else 'REJECTED'}** "
-        f"(rule: new macro-F1 >= production macro-F1 - {TOLERANCE})",
+        f"Data: {common['n_posts']} posts from {len(common['data_files'])} file(s), "
+        f"{len(common['labels'])} tags with >= {common['min_posts']} posts; "
+        f"test set {common['n_test']} posts.",
         "",
-        f"Data: {metrics['n_posts']} posts from {len(metrics['data_files'])} file(s), "
-        f"{len(metrics['labels'])} tags with >= {metrics['min_posts']} posts; "
-        f"test set {metrics['n_test']} posts.",
+        f"A model is promoted if its new macro-F1 >= its production macro-F1 - {TOLERANCE}.",
         "",
-        "| Model | Accuracy | Macro-F1 |", "|---|---|---|",
-        f"| New | {new['accuracy']:.4f} | {new['macro_f1']:.4f} |",
-        f"| Production | {cur('accuracy')} | {cur('macro_f1')} |",
-        "",
-        "## Files", "", *[f"- `{f}`: {n} rows" for f, n in metrics["data_files"].items()],
-        "", "## Per-tag scores (new model)", "",
-        "| Tag | Precision | Recall | F1 | Support |", "|---|---|---|---|---|",
-        *[f"| {t} | {s['precision']:.2f} | {s['recall']:.2f} | {s['f1-score']:.2f} | {int(s['support'])} |"
-          for t, s in sorted(metrics["per_class"].items())],
+        "| Model | Decision | New accuracy | New macro-F1 | Production accuracy | Production macro-F1 |",
+        "|---|---|---|---|---|---|",
     ]
+    for name, m in metrics.items():
+        cur = production[name]
+        prod = f"{cur['accuracy']:.4f} | {cur['macro_f1']:.4f}" if cur else "n/a | n/a"
+        decision = "PROMOTED" if name in promoted else "REJECTED"
+        lines.append(f"| {name} | **{decision}** | {m['accuracy']:.4f} | {m['macro_f1']:.4f} | {prod} |")
+    lines += ["", "## Files", "", *[f"- `{f}`: {n} rows" for f, n in common["data_files"].items()]]
+    for name, m in metrics.items():
+        lines += ["", f"## Per-tag scores: {name} (new model)", "",
+                  "| Tag | Precision | Recall | F1 | Support |", "|---|---|---|---|---|",
+                  *[f"| {t} | {s['precision']:.2f} | {s['recall']:.2f} | {s['f1-score']:.2f} | {int(s['support'])} |"
+                    for t, s in sorted(m["per_class"].items())]]
     return "\n".join(lines) + "\n"
 
 

@@ -3,6 +3,7 @@ import random
 import pandas as pd
 import pytest
 
+from tagger.model import MODELS
 from tagger.retrain import run
 
 WORDS = {"python": ["pandas", "django", "list", "dict"],
@@ -34,5 +35,5 @@ def data_dir(tmp_path):
 @pytest.fixture
 def trained_model_dir(data_dir, tmp_path):
     model_dir = tmp_path / "models"
-    assert run(data_dir, model_dir, min_posts=10).promoted
+    assert run(data_dir, model_dir, min_posts=10).promoted == list(MODELS)
     return model_dir

@@ -1,0 +1,270 @@
+{
+  "version": "20261215-100745",
+  "trained_at": "2026-12-15T10:07:45+00:00",
+  "data_files": {
+    "stackoverflow_posts.csv": 9999
+  },
+  "n_posts": 3723,
+  "n_train": 2944,
+  "n_test": 779,
+  "min_posts": 20,
+  "labels": [
+    ".net",
+    "algorithm",
+    "android",
+    "apache-flex",
+    "asp.net",
+    "asp.net-mvc",
+    "c",
+    "c#",
+    "c++",
+    "cocoa",
+    "css",
+    "database",
+    "delphi",
+    "django",
+    "flash",
+    "git",
+    "html",
+    "iphone",
+    "java",
+    "javascript",
+    "jquery",
+    "mysql",
+    "objective-c",
+    "perl",
+    "php",
+    "python",
+    "ruby",
+    "ruby-on-rails",
+    "sql",
+    "sql-server",
+    "svn",
+    "vb.net",
+    "visual-studio",
+    "windows",
+    "wpf",
+    "xml"
+  ],
+  "accuracy": 0.5725,
+  "macro_f1": 0.5424,
+  "per_class": {
+    ".net": {
+      "precision": 0.2,
+      "recall": 0.1379,
+      "f1-score": 0.1633,
+      "support": 29.0
+    },
+    "algorithm": {
+      "precision": 0.6,
+      "recall": 0.6,
+      "f1-score": 0.6,
+      "support": 5.0
+    },
+    "android": {
+      "precision": 0.8333,
+      "recall": 0.625,
+      "f1-score": 0.7143,
+      "support": 16.0
+    },
+    "apache-flex": {
+      "precision": 0.875,
+      "recall": 0.6364,
+      "f1-score": 0.7368,
+      "support": 11.0
+    },
+    "asp.net": {
+      "precision": 0.6897,
+      "recall": 0.5556,
+      "f1-score": 0.6154,
+      "support": 36.0
+    },
+    "asp.net-mvc": {
+      "precision": 0.3077,
+      "recall": 0.4444,
+      "f1-score": 0.3636,
+      "support": 9.0
+    },
+    "c": {
+      "precision": 0.2941,
+      "recall": 0.3333,
+      "f1-score": 0.3125,
+      "support": 15.0
+    },
+    "c#": {
+      "precision": 0.4222,
+      "recall": 0.5588,
+      "f1-score": 0.481,
+      "support": 102.0
+    },
+    "c++": {
+      "precision": 0.5278,
+      "recall": 0.5429,
+      "f1-score": 0.5352,
+      "support": 35.0
+    },
+    "cocoa": {
+      "precision": 0.6667,
+      "recall": 0.2857,
+      "f1-score": 0.4,
+      "support": 7.0
+    },
+    "css": {
+      "precision": 0.5,
+      "recall": 0.6,
+      "f1-score": 0.5455,
+      "support": 5.0
+    },
+    "database": {
+      "precision": 0.1429,
+      "recall": 0.25,
+      "f1-score": 0.1818,
+      "support": 4.0
+    },
+    "delphi": {
+      "precision": 1.0,
+      "recall": 0.2,
+      "f1-score": 0.3333,
+      "support": 5.0
+    },
+    "django": {
+      "precision": 0.8462,
+      "recall": 0.9167,
+      "f1-score": 0.88,
+      "support": 12.0
+    },
+    "flash": {
+      "precision": 0.4,
+      "recall": 0.5,
+      "f1-score": 0.4444,
+      "support": 4.0
+    },
+    "git": {
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1-score": 0.6667,
+      "support": 4.0
+    },
+    "html": {
+      "precision": 0.5455,
+      "recall": 0.6667,
+      "f1-score": 0.6,
+      "support": 18.0
+    },
+    "iphone": {
+      "precision": 0.7105,
+      "recall": 0.587,
+      "f1-score": 0.6429,
+      "support": 46.0
+    },
+    "java": {
+      "precision": 0.6364,
+      "recall": 0.7,
+      "f1-score": 0.6667,
+      "support": 70.0
+    },
+    "javascript": {
+      "precision": 0.7143,
+      "recall": 0.4348,
+      "f1-score": 0.5405,
+      "support": 46.0
+    },
+    "jquery": {
+      "precision": 0.6,
+      "recall": 0.7059,
+      "f1-score": 0.6486,
+      "support": 34.0
+    },
+    "mysql": {
+      "precision": 0.4286,
+      "recall": 0.3333,
+      "f1-score": 0.375,
+      "support": 9.0
+    },
+    "objective-c": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 5.0
+    },
+    "perl": {
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1-score": 0.8889,
+      "support": 4.0
+    },
+    "php": {
+      "precision": 0.6535,
+      "recall": 0.6346,
+      "f1-score": 0.6439,
+      "support": 104.0
+    },
+    "python": {
+      "precision": 0.6383,
+      "recall": 0.75,
+      "f1-score": 0.6897,
+      "support": 40.0
+    },
+    "ruby": {
+      "precision": 0.7778,
+      "recall": 0.875,
+      "f1-score": 0.8235,
+      "support": 8.0
+    },
+    "ruby-on-rails": {
+      "precision": 0.9167,
+      "recall": 0.7333,
+      "f1-score": 0.8148,
+      "support": 15.0
+    },
+    "sql": {
+      "precision": 0.4762,
+      "recall": 0.4348,
+      "f1-score": 0.4545,
+      "support": 23.0
+    },
+    "sql-server": {
+      "precision": 0.25,
+      "recall": 0.2,
+      "f1-score": 0.2222,
+      "support": 10.0
+    },
+    "svn": {
+      "precision": 0.75,
+      "recall": 0.8571,
+      "f1-score": 0.8,
+      "support": 7.0
+    },
+    "vb.net": {
+      "precision": 0.3333,
+      "recall": 0.2857,
+      "f1-score": 0.3077,
+      "support": 7.0
+    },
+    "visual-studio": {
+      "precision": 0.4,
+      "recall": 0.5,
+      "f1-score": 0.4444,
+      "support": 4.0
+    },
+    "windows": {
+      "precision": 0.625,
+      "recall": 0.5556,
+      "f1-score": 0.5882,
+      "support": 9.0
+    },
+    "wpf": {
+      "precision": 0.6875,
+      "recall": 0.7857,
+      "f1-score": 0.7333,
+      "support": 14.0
+    },
+    "xml": {
+      "precision": 0.8,
+      "recall": 0.5714,
+      "f1-score": 0.6667,
+      "support": 7.0
+    }
+  },
+  "previous_model_macro_f1": null
+}

@@ -1,5 +1,5 @@
 # Retrains when a dataset in data/raw is added or changed on main, or on demand.
-# Promoted model -> opens a PR updating models/. Rejected model -> the run fails; see its summary.
+# At least one model promoted -> opens a PR updating models/. None promoted -> the run fails; see its summary.
 name: Retrain
 on:
   push:
@@ -29,15 +29,11 @@ jobs:
         run: python -m tagger.retrain --data-dir data/raw --model-dir models
         env:
           PYTHONPATH: src
-      - name: Read report
-        id: report
-        run: |
-          echo "version=$(python -c 'import json;print(json.load(open("models/metrics.json"))["version"])')" >> "$GITHUB_OUTPUT"
       - uses: peter-evans/create-pull-request@v7
         with:
-          branch: retrain/${{ steps.report.outputs.version }}
+          branch: retrain/${{ github.run_id }}
           add-paths: models/
-          commit-message: "Retrain model ${{ steps.report.outputs.version }}"
-          title: "Retrained model ${{ steps.report.outputs.version }}"
+          commit-message: "Retrain models (run ${{ github.run_id }})"
+          title: "Retrained models (run ${{ github.run_id }})"
           body-path: models/report.md
           delete-branch: true
