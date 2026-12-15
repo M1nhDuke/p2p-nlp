@@ -3,18 +3,18 @@
 Predicts a Stack Overflow post's main tag from its title, e.g.
 "UITableView cell not reloading after data change" → `iphone`.
 
-- **Model:** TF-IDF (word + character n-grams) + Logistic Regression, trained on the 36 tags that have ≥ 20 posts.
+- **Models:** TF-IDF (word + character n-grams) with Logistic Regression (default), Linear SVM or Naive Bayes, trained on the 36 tags that have ≥ 20 posts. You pick the model, the number of tags and the minimum confidence in the UI.
 - **Serving:** a FastAPI service, plus a Streamlit UI that calls it. Both run on Render from one Docker image.
-- **Retraining:** adding a CSV to `data/raw/` retrains and evaluates the model in GitHub Actions. If the new model passes, the workflow opens a PR with it.
+- **Retraining:** adding a CSV to `data/raw/` retrains and evaluates all three models in GitHub Actions. If at least one passes, the workflow opens a PR with it.
 
-The notebooks in `poc/` are the original exploration: EDA, the comparison of classic models, and a fine-tuned BERT. BERT was slightly more accurate (56.9% vs 55.3%) but worse on rare tags. It also needs a paid Render plan and a GPU to retrain, so production uses the classic model.
+The notebooks in `poc/` are the original exploration: EDA, the comparison of classic models, and a fine-tuned BERT. BERT was slightly more accurate (56.9% vs 55.3%) but worse on rare tags. It also needs a paid Render plan and a GPU to retrain, so production uses the classic models.
 
 ## Layout
 
 ```
 data/raw/            training data: every *.csv here is used
 src/tagger/          data validation, model, retraining pipeline
-models/              production model: model.joblib, metrics.json, report.md
+models/              report.md, and model.joblib + metrics.json in one folder per model
 api/                 FastAPI app
 ui/                  Streamlit app
 Dockerfile, start.sh one image for both apps (SERVICE=api | ui)
@@ -48,9 +48,18 @@ docker run -p 8501:8501 -e SERVICE=ui -e API_URL=http://host.docker.internal:800
 
 | Method | Path | Returns |
 |---|---|---|
-| `POST` | `/predict` | Body `{"title": "..."}` (1–300 chars, otherwise 422). Returns the top 3 tags with probabilities and the model version. |
-| `GET` | `/model` | The production model's metrics, per-tag scores and tag list. |
-| `GET` | `/health` | `{"status": "ok", "model_version": ...}` |
+| `POST` | `/predict` | The tags with their probabilities, plus the model name and version. |
+| `GET` | `/models` | The default model's name, and each model's metrics, per-tag scores and tag list. |
+| `GET` | `/health` | `{"status": "ok", "models": {"<name>": "<version>", ...}}` |
+
+`/predict` body (invalid values return 422):
+
+| Field | Allowed | Default |
+|---|---|---|
+| `title` | 1–300 characters | required |
+| `top_k` | 1–15 | 3 |
+| `min_confidence` | 0–1; tags below it are dropped, so the list can be empty | 0 |
+| `model` | `logistic_regression`, `linear_svm`, `naive_bayes` | `logistic_regression` |
 
 Interactive docs are at `/docs`.
 
@@ -63,11 +72,11 @@ Interactive docs are at `/docs`.
    2. Validates every CSV. A file with missing columns or unreadable data fails the run and is named in the error.
    3. Combines all CSVs, removes duplicate post-tag pairs, and takes each post's main tag (lowest `tag_position`).
    4. Splits train and test by a hash of `post_id`. A post stays on the same side across retrains, so the production model is never scored on posts it was trained on.
-   5. Trains a new model, then scores the new model and the production model on the same test set.
-   6. **Promotes** the new model if its macro-F1 is at least the production model's minus 0.01. It then opens a PR updating `models/`, with the evaluation report as the PR description. Otherwise the run **fails**, and the report is shown in the run summary.
-4. Merge the PR. Render rebuilds the API with the new model.
+   5. Trains all three models, then scores each new model and its production version on the same test set.
+   6. **Promotes** each new model whose macro-F1 is at least its own production version's minus 0.01. The others keep their production version. If at least one is promoted, it opens a PR updating `models/`, with the evaluation report as the PR description. If none are, the run **fails**, and the report is shown in the run summary.
+4. Merge the PR. Render rebuilds the API with the new models.
 
-To run the same pipeline locally: `PYTHONPATH=src python -m tagger.retrain`. It exits with 0 if the model was promoted and 1 if it was rejected or the data is invalid.
+To run the same pipeline locally: `PYTHONPATH=src python -m tagger.retrain`. It exits with 0 if at least one model was promoted, and 1 if none were or the data is invalid.
 
 Settings such as the minimum number of posts per tag, the test fraction and the promotion tolerance are constants at the top of `src/tagger/retrain.py`.
 
@@ -86,4 +95,4 @@ Free Render services sleep after 15 minutes without traffic, so the first reques
 ## Notes
 
 - PRs opened by the retrain workflow don't trigger CI. This is a GitHub rule for PRs created with `GITHUB_TOKEN`, so the retrain workflow runs the tests itself.
-- `metrics.json` records which data files and row counts each model was trained on. Every model version is in git history, so rolling back means reverting the PR that brought it in.
+- Each `metrics.json` records which data files and row counts each model was trained on. Every model version is in git history, so rolling back means reverting the PR that brought it in.
