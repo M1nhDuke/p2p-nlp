@@ -1,6 +1,6 @@
 {
-  "version": "20261215-100745",
-  "trained_at": "2026-12-15T10:07:45+00:00",
+  "version": "20261215-112023",
+  "trained_at": "2026-12-15T11:20:23+00:00",
   "data_files": {
     "stackoverflow_posts.csv": 9999
   },
@@ -266,5 +266,5 @@
       "support": 7.0
     }
   },
-  "previous_model_macro_f1": null
+  "previous_model_macro_f1": 0.4889
 }

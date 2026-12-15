@@ -1,4 +1,4 @@
-# Retrain report 20261215-100745
+# Retrain report 20261215-112023
 
 Data: 3723 posts from 1 file(s), 36 tags with >= 20 posts; test set 779 posts.
 
@@ -6,9 +6,9 @@ A model is promoted if its new macro-F1 >= its production macro-F1 - 0.01.
 
 | Model | Decision | New accuracy | New macro-F1 | Production accuracy | Production macro-F1 |
 |---|---|---|---|---|---|
-| logistic_regression | **PROMOTED** | 0.5725 | 0.5424 | n/a | n/a |
-| linear_svm | **PROMOTED** | 0.5777 | 0.5450 | n/a | n/a |
-| naive_bayes | **PROMOTED** | 0.5546 | 0.4889 | n/a | n/a |
+| logistic_regression | **PROMOTED** | 0.5725 | 0.5424 | 0.5725 | 0.5424 |
+| linear_svm | **PROMOTED** | 0.5777 | 0.5450 | 0.5777 | 0.5450 |
+| naive_bayes | **PROMOTED** | 0.5546 | 0.4889 | 0.5546 | 0.4889 |
 
 ## Files
 
