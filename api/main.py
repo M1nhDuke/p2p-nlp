@@ -1,4 +1,5 @@
 """FastAPI service: predicts a Stack Overflow post's tag from its title."""
+import hmac
 import json
 import logging
 import os
@@ -8,9 +9,10 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import joblib
-from fastapi import FastAPI
+from fastapi import Body, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
 
+from api.uploads import UploadError, handle_upload
 from tagger.model import DEFAULT_MODEL, MODELS, top_k
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -75,3 +77,22 @@ def predict(req: PredictRequest):
              req.model, len(req.title), preds[0][0] if preds else None, (time.perf_counter() - start) * 1000)
     return PredictResponse(model=req.model, model_version=state["metrics"][req.model]["version"],
                            predictions=[TagScore(tag=t, probability=round(p, 4)) for t, p in preds])
+
+
+@app.post("/datasets")
+def upload_dataset(content: Annotated[bytes, Body(media_type="text/csv")],
+                   x_upload_password: Annotated[str | None, Header()] = None):
+    """Add a CSV of raw training data. It is committed to the repo, which starts a retrain of every model."""
+    password = os.getenv("UPLOAD_PASSWORD")
+    if not password or not os.getenv("GITHUB_TOKEN"):
+        raise HTTPException(503, "Uploads are not configured on this server.")
+    if not hmac.compare_digest((x_upload_password or "").encode(), password.encode()):
+        time.sleep(2)  # slows password guessing
+        raise HTTPException(401, "Wrong upload password.")
+    try:
+        result = handle_upload(content)
+    except UploadError as e:
+        log.warning("upload rejected status=%d detail=%s", e.status, e.detail)
+        raise HTTPException(e.status, e.detail) from e
+    log.info("upload committed file=%s rows=%d new_posts=%d", result["file"], result["rows"], result["new_posts"])
+    return result

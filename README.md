@@ -5,7 +5,7 @@ Predicts a Stack Overflow post's main tag from its title, e.g.
 
 - **Models:** TF-IDF (word + character n-grams) with Logistic Regression (default), Linear SVM or Naive Bayes, trained on the 36 tags that have ≥ 20 posts. You pick the model, the number of tags and the minimum confidence in the UI.
 - **Serving:** a FastAPI service, plus a Streamlit UI that calls it. Both run on Render from one Docker image.
-- **Retraining:** adding a CSV to `data/raw/` retrains and evaluates all three models in GitHub Actions. If at least one passes, the workflow opens a PR with it.
+- **Retraining:** uploading a CSV in the UI (password-protected), or adding one to `data/raw/`, retrains and evaluates all three models in GitHub Actions. If at least one passes, the workflow opens a PR with it.
 
 The notebooks in `poc/` are the original exploration: EDA, the comparison of classic models, and a fine-tuned BERT. BERT was slightly more accurate (56.9% vs 55.3%) but worse on rare tags. It also needs a paid Render plan and a GPU to retrain, so production uses the classic models.
 
@@ -50,6 +50,7 @@ docker run -p 8501:8501 -e SERVICE=ui -e API_URL=http://host.docker.internal:800
 |---|---|---|
 | `POST` | `/predict` | The tags with their probabilities, plus the model name and version. |
 | `GET` | `/models` | The default model's name, and each model's metrics, per-tag scores and tag list. |
+| `POST` | `/datasets` | Upload a CSV of raw training data (see below). Returns rows, new posts, the committed file and a link to the retrain run. |
 | `GET` | `/health` | `{"status": "ok", "models": {"<name>": "<version>", ...}}` |
 
 `/predict` body (invalid values return 422):
@@ -64,6 +65,12 @@ docker run -p 8501:8501 -e SERVICE=ui -e API_URL=http://host.docker.internal:800
 Interactive docs are at `/docs`.
 
 ## Adding a dataset (retraining pipeline)
+
+**From the web app:** open the **Upload data** tab, enter the upload password and pick a CSV (10 MB maximum). The API checks the file and needs at least one post that isn't already in `data/raw/`. It then commits the file to `data/raw/` on `main` as `upload-<UTC time>.csv`, which starts the steps below. The file becomes public in this repo.
+
+The same works without the UI: `POST /datasets` with the CSV as the body, `Content-Type: text/csv` and an `X-Upload-Password` header. Errors: 401 wrong password (after a 2-second delay), 413 over 10 MB, 422 invalid file or no new posts, 502 GitHub failed, 503 uploads not configured.
+
+**By hand:**
 
 1. Put the new CSV in `data/raw/`. It needs these columns: `post_id, tag_name, tag_id, tag_position, title` (one row per post-tag pair, like the original file).
 2. Merge it into `main`, or run the **Retrain** workflow by hand from the Actions tab.
@@ -87,6 +94,11 @@ One-time setup:
 1. In GitHub, go to **Settings → Actions → General → Workflow permissions**, select **Read and write permissions**, and tick **Allow GitHub Actions to create and approve pull requests**.
 2. In Render, choose **New → Blueprint** and select this repo. It creates `tagger-api` and `tagger-ui` from `render.yaml`.
 3. When asked for `API_URL`, enter the `tagger-api` public URL, e.g. `https://tagger-api-xxxx.onrender.com`. You can also set it after the first deploy, under **tagger-ui → Environment**.
+4. To turn on uploads, set two secrets on the API service:
+   - `GITHUB_TOKEN`: on GitHub, go to **Settings → Developer settings → Fine-grained tokens**, and create a token for **only this repository** with **Contents: Read and write** and an expiry date.
+   - `UPLOAD_PASSWORD`: a long random string, which you share only with people allowed to upload.
+
+   Uploads stay off until both are set. `GITHUB_REPO` defaults to `M1nhDuke/p2p-nlp`; set it if you fork the repo.
 
 After that, every merge to `main` that touches the image's files redeploys both services. The build filters in `render.yaml` skip rebuilds for changes that only touch `data/`, `poc/`, tests or docs.
 
