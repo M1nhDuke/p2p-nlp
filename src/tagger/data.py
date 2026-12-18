@@ -10,6 +10,24 @@ class DataValidationError(ValueError):
     pass
 
 
+def read_checked_csv(source, name: str) -> pd.DataFrame:
+    """Read one raw CSV (path or file object) and check it, naming the file in any error."""
+    try:
+        df = pd.read_csv(source)
+    except Exception as e:  # unreadable file must stop the pipeline, not be skipped
+        raise DataValidationError(f"{name}: cannot be read as CSV ({e})") from e
+    missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
+    if missing:
+        raise DataValidationError(f"{name}: missing columns {missing}")
+    if df.empty:
+        raise DataValidationError(f"{name}: has no rows")
+    try:
+        df["tag_position"] = pd.to_numeric(df["tag_position"], errors="raise")
+    except ValueError as e:
+        raise DataValidationError(f"{name}: tag_position must be numeric") from e
+    return df[REQUIRED_COLUMNS]
+
+
 def load_raw(data_dir: Path) -> tuple[pd.DataFrame, dict[str, int]]:
     """Concatenate all CSVs in data_dir. Returns the rows and a {file name: row count} summary."""
     files = sorted(Path(data_dir).glob("*.csv"))
@@ -17,20 +35,8 @@ def load_raw(data_dir: Path) -> tuple[pd.DataFrame, dict[str, int]]:
         raise DataValidationError(f"No CSV files found in {data_dir}")
     frames, summary = [], {}
     for f in files:
-        try:
-            df = pd.read_csv(f)
-        except Exception as e:  # unreadable file must stop the pipeline, not be skipped
-            raise DataValidationError(f"{f.name}: cannot be read as CSV ({e})") from e
-        missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
-        if missing:
-            raise DataValidationError(f"{f.name}: missing columns {missing}")
-        if df.empty:
-            raise DataValidationError(f"{f.name}: has no rows")
-        try:
-            df["tag_position"] = pd.to_numeric(df["tag_position"], errors="raise")
-        except ValueError as e:
-            raise DataValidationError(f"{f.name}: tag_position must be numeric") from e
-        frames.append(df[REQUIRED_COLUMNS])
+        df = read_checked_csv(f, f.name)
+        frames.append(df)
         summary[f.name] = len(df)
     rows = pd.concat(frames, ignore_index=True)
     # The same post can appear in several files; a (post, tag) pair counts once.

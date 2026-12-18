@@ -60,3 +60,10 @@ def test_model_tab_compares_every_model(ui):
     at, _ = ui
     assert list(at.dataframe[0].value["Model"]) == ["Logistic Regression", "Linear SVM", "Naive Bayes"]
     assert not at.exception
+
+
+def test_upload_tab_warns_and_waits_for_a_file(ui):
+    at, _ = ui
+    assert any("public GitHub repository" in w.value for w in at.warning)
+    assert at.button[0].label == "Upload and retrain" and at.button[0].disabled
+    assert not at.exception

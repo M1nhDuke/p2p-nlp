@@ -12,6 +12,12 @@ services:
     envVars:
       - key: SERVICE
         value: api
+      - key: GITHUB_REPO
+        value: M1nhDuke/p2p-nlp
+      - key: GITHUB_TOKEN
+        sync: false  # fine-grained token for this repo only, Contents: Read and write
+      - key: UPLOAD_PASSWORD
+        sync: false  # long random string; uploads are off until it and GITHUB_TOKEN are set
   - type: web
     name: tagger-ui
     runtime: docker
